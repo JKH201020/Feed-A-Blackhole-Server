@@ -1,7 +1,7 @@
 # 서버 실행 이미지. 빌드 단계에서 jar를 만들고, 실행 단계에는 JRE와 jar만 담는다(소스·Gradle 캐시·.env는 이미지에 들어가지 않는다).
 # 설정(DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET)은 이미지에 넣지 않고 실행할 때 환경변수로 주입한다.
 
-FROM eclipse-temurin:21-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 
 # 의존성 단계를 먼저 분리해, 소스만 바뀐 빌드에서는 Gradle 다운로드 레이어를 재사용한다.

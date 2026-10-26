@@ -85,11 +85,19 @@ jobs:
         if: env.IMAGE_EXISTS == 'false'
         uses: aws-actions/amazon-ecr-login@v2
 
+      # ARM(linux/arm64) 이미지를 x86 러너에서 만들기 위한 에뮬레이터를 설치한다.
+      # 실행 단계의 짧은 명령(useradd)만 에뮬레이션으로 돌고, 무거운 Gradle 빌드는 러너 CPU에서 돈다.
+      - name: Set up QEMU
+        if: env.IMAGE_EXISTS == 'false'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       # --provenance=false: ECR에 어테스테이션 항목이 별개 이미지처럼 섞이는 것을 막는다(수동 배포와 동일)
       - name: Build and push image
         if: env.IMAGE_EXISTS == 'false'
         run: |
-          docker build --platform linux/amd64 --provenance=false -t "$REGISTRY/$ECR_REPOSITORY:$TAG" .
+          docker build --platform linux/arm64 --provenance=false -t "$REGISTRY/$ECR_REPOSITORY:$TAG" .
           docker push "$REGISTRY/$ECR_REPOSITORY:$TAG"
 
       # EC2에는 deploy.sh를 따로 두지 않고, 이 커밋의 스크립트 내용을 SSM으로 전달해 실행한다(저장소와 항상 일치).
