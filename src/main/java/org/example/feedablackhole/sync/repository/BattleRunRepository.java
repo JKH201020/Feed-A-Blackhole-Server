@@ -1,11 +1,17 @@
 package org.example.feedablackhole.sync.repository;
 
 import jakarta.persistence.QueryHint;
+
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
+
 import org.example.feedablackhole.sync.entity.BattleRun;
 import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
+import org.springframework.data.repository.query.Param;
 
 public interface BattleRunRepository extends JpaRepository<BattleRun, Long> {
 
@@ -20,5 +26,9 @@ public interface BattleRunRepository extends JpaRepository<BattleRun, Long> {
     boolean existsByAccountIdAndRunId(Long accountId, String runId);
 
     Optional<BattleRun> findByAccountIdAndRunId(Long accountId, String runId);
+
+    // N+1 해결을 위해 추가한 메서드
+    @Query("SELECT b.runId FROM BattleRun b WHERE b.account.id = :accountId AND b.runId IN :runIds")
+    Set<String> findRunIdsByAccountIdAndRunIdIn(@Param("accountId") Long accountId, @Param("runIds") Collection<String> runIds);
 
 }
