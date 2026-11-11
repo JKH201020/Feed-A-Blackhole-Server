@@ -3,7 +3,11 @@ package org.example.feedablackhole.sync.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.example.feedablackhole.progress.entity.PlayerProgress;
 import org.example.feedablackhole.progress.repository.PlayerNodeRankRepository;
@@ -48,8 +52,19 @@ public class SyncService {
     public SyncResponse sync(long accountId, List<IncomingLog> logs) {
         PlayerProgress progress = progressRepository.findForUpdateByAccountId(accountId)
                 .orElseThrow(() -> new IllegalStateException("진행 상태가 없는 계정입니다. accountId=" + accountId));
+        // 1. 이번 요청으로 들어온 로그 중 RUN_START 로그의 runId만 추출하여 Set으로 모음
+        Set<String> incomingRunIds = logs.stream()
+                .filter(log -> "RunStart".equals(log.raw().path("type").asText())) // RUN_START 타입만 필터링
+                .map(log -> log.raw().at("/payload/runId").asText()) // payload 안의 runId 값 추출
+                .filter(runId -> !runId.isEmpty())
+                .collect(Collectors.toSet());
+        // 2. 추출한 runId가 있다면 DB에 한 번만 IN 쿼리를 날려 존재하는 runId를 가져옴
+        Set<String> existingRunIds = incomingRunIds.isEmpty() ? Collections.emptySet() :
+                runRepository.findRunIdsByAccountIdAndRunIdIn(accountId, incomingRunIds);
+        // 3. JpaSyncContext를 생성할 때 existingRunIds를 통째로 넘겨줌 (생성자 수정 필요)
         JpaSyncContext context = new JpaSyncContext(progress,
-                nodeRankRepository.findAllByAccountIdOrderByIdAsc(accountId), nodeRankRepository, runRepository);
+                nodeRankRepository.findAllByAccountIdOrderByIdAsc(accountId), nodeRankRepository,
+                runRepository, existingRunIds);
         String serverVersion = contentVersion.current();
         Instant receivedAt = clock.instant();
 

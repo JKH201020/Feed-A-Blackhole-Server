@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.example.feedablackhole.progress.entity.PlayerNodeRank;
 import org.example.feedablackhole.progress.entity.PlayerProgress;
@@ -30,11 +31,12 @@ class JpaSyncContext implements SyncContext {
     private final Map<String, PlayerNodeRank> nodes;
 
     private BattleRun openRun;
+    private final Set<String> existingRunIds;
     private long seq;
     private int changes;
 
     JpaSyncContext(PlayerProgress progress, List<PlayerNodeRank> nodes,
-            PlayerNodeRankRepository nodeRankRepository, BattleRunRepository runRepository) {
+            PlayerNodeRankRepository nodeRankRepository, BattleRunRepository runRepository, Set<String> existingRunIds) {
         this.progress = progress;
         this.nodeRankRepository = nodeRankRepository;
         this.runRepository = runRepository;
@@ -43,6 +45,7 @@ class JpaSyncContext implements SyncContext {
         this.openRun = progress.getOpenRunId() == null ? null
                 : runRepository.findById(progress.getOpenRunId())
                         .orElseThrow(() -> new IllegalStateException("열린 판이 없다. id=" + progress.getOpenRunId()));
+        this.existingRunIds = existingRunIds;
     }
 
     /** 다음 로그를 처리하기 전에 엔진이 부른다. */
@@ -98,7 +101,7 @@ class JpaSyncContext implements SyncContext {
 
     @Override
     public boolean runIdUsed(String runId) {
-        return runRepository.existsByAccountIdAndRunId(progress.getAccountId(), runId);
+        return existingRunIds.contains(runId);
     }
 
     // ---------- 변경 ----------

@@ -27,7 +27,7 @@ public interface BattleRunRepository extends JpaRepository<BattleRun, Long> {
 
     Optional<BattleRun> findByAccountIdAndRunId(Long accountId, String runId);
 
-    // N+1 해결을 위해 추가한 메서드
+    // N+1 해결을 위해 추가한 메서드 -> 단건 조회가 아닌, 여러 개의 runId를 한 번에 조회하는 IN 쿼리 메서드
     @Query("SELECT b.runId FROM BattleRun b WHERE b.account.id = :accountId AND b.runId IN :runIds")
     Set<String> findRunIdsByAccountIdAndRunIdIn(@Param("accountId") Long accountId, @Param("runIds") Collection<String> runIds);
 
