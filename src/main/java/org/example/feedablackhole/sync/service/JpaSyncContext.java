@@ -1,12 +1,5 @@
 package org.example.feedablackhole.sync.service;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.example.feedablackhole.progress.entity.PlayerNodeRank;
 import org.example.feedablackhole.progress.entity.PlayerProgress;
 import org.example.feedablackhole.progress.repository.PlayerNodeRankRepository;
@@ -16,6 +9,14 @@ import org.example.feedablackhole.sync.handler.SuspicionReason;
 import org.example.feedablackhole.sync.handler.SyncContext;
 import org.example.feedablackhole.sync.log.payload.RunStartPayload;
 import org.example.feedablackhole.sync.repository.BattleRunRepository;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 잠근 진행도 엔티티 위의 SyncContext(docs/server-sync-contracts.md 4.3). 요청 하나 동안만 쓴다.
@@ -44,16 +45,20 @@ class JpaSyncContext implements SyncContext {
         nodes.forEach(node -> this.nodes.put(node.getNodeId(), node));
         this.openRun = progress.getOpenRunId() == null ? null
                 : runRepository.findById(progress.getOpenRunId())
-                        .orElseThrow(() -> new IllegalStateException("열린 판이 없다. id=" + progress.getOpenRunId()));
+                .orElseThrow(() -> new IllegalStateException("열린 판이 없다. id=" + progress.getOpenRunId()));
         this.existingRunIds = existingRunIds;
     }
 
-    /** 다음 로그를 처리하기 전에 엔진이 부른다. */
+    /**
+     * 다음 로그를 처리하기 전에 엔진이 부른다.
+     */
     void begin(long seq) {
         this.seq = seq;
     }
 
-    /** 지금까지 바꾼 횟수. */
+    /**
+     * 지금까지 바꾼 횟수.
+     */
     int changes() {
         return changes;
     }

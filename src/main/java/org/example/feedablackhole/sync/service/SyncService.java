@@ -1,14 +1,5 @@
 package org.example.feedablackhole.sync.service;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-
 import lombok.RequiredArgsConstructor;
 import org.example.feedablackhole.progress.entity.PlayerProgress;
 import org.example.feedablackhole.progress.repository.PlayerNodeRankRepository;
@@ -27,6 +18,14 @@ import org.example.feedablackhole.sync.repository.SyncLogBatchWriter;
 import org.example.feedablackhole.sync.service.LogParser.ParsedLog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 동기화 엔진(docs/server-sync-contracts.md 4.1, API 명세 "적용 규칙").
