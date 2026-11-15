@@ -182,6 +182,9 @@ class JpaSyncContext implements SyncContext {
         if (!suspicions.isEmpty()) {
             progress.countSuspiciousRun();
         }
+
+        // 이번 요청 안에서 열린 runId도 중복 검사 대상에 추가
+        existingRunIds.add(payload.runId());
     }
 
     @Override
