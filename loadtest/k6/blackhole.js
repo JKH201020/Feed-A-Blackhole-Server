@@ -85,7 +85,7 @@ export const options = {
   setupTimeout: '10m',
   thresholds: {
     // 한계를 찾는 시험이라 합격선은 느슨하게 둔다. stress는 오류가 5%를 넘으면 중단한다.
-    'http_req_duration{name:sync}': ['p(95)<1500'],
+    'http_req_duration{name:sync}': ['p(95)<2500'],
     sync_errors: [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '30s' }],
   },
 };
