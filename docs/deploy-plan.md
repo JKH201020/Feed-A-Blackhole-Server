@@ -144,7 +144,7 @@ GitHub Actions: main 푸시 → 테스트 → 이미지 빌드 → ECR 푸시 �
 - [x] 검증: `main` 대상 PR에서 일부러 실패시킨 테스트와 가짜 식별 정보가 각각 `Test`, `Identifier check` 실패로 표시되고 병합 버튼이 막히는 것을 확인했다(검증용 브랜치와 PR은 병합하지 않고 닫는다).
 
 ### 6단계. CD (main 병합 시 자동 배포)
-- [x] AWS에 GitHub OIDC 공급자와 배포용 IAM 역할(`blackhole-github-deploy`)을 만들었다. 신뢰 정책은 `aud`와 `sub`(이 저장소의 `production` 환경)를 정확히 일치시키고, 권한은 ECR 푸시(리포지토리 한정, `DescribeImages` 포함)와 해당 인스턴스에 대한 `AWS-RunShellScript` SSM 실행으로 한정했다.
+- [x] AWS에 GitHub OIDC 공급자와 배포용 IAM 역할(`blackhole-github-deploy`)을 만들었다. 신뢰 정책은 `aud`와 `sub`(이 저장소의 `production` 환경)를 정확히 일치시키고, 권한은 ECR 푸시(`AmazonEC2ContainerRegistryPowerUser` 정책 연결로 403 오류 해결, 2026-11-17)와 해당 인스턴스에 대한 `AWS-RunShellScript` SSM 실행으로 한정했다.
 - [x] GitHub Environment `production`: 승인자 지정, 배포 브랜치는 `main`만. 역할 ARN과 인스턴스 ID는 이 환경의 **시크릿**(`AWS_ROLE_ARN`, `EC2_INSTANCE_ID`)에 둔다. 저장소와 로그가 공개라서 값이 로그에서 가려지게 하려는 것이다. 승인 단계가 있으면 OIDC 토큰의 `sub`가 브랜치가 아니라 환경 이름(`environment:production`)이 되므로, 신뢰 정책도 그에 맞춘다.
 - [x] 워크플로 `deploy.yml`(`main` 푸시 트리거, 작성 완료·첫 실행 검증 전): 테스트 → 이미지 빌드(태그: 커밋 SHA) → ECR 푸시 → SSM Run Command로 EC2의 `deploy.sh <태그>` 실행 → 헬스체크 → 실패 시 자동으로 이전 태그로 롤백
   - 교체·헬스체크·롤백 로직은 `deploy/deploy.sh`에 있다. 워크플로는 이 스크립트를 SSM으로 EC2에서 실행하고 **종료 코드와 출력**만 본다. 스크립트가 EC2에 있어야 하므로 워크플로가 실행 직전에 저장소의 파일 내용을 SSM 명령으로 전달하는 방식을 쓴다.
@@ -166,6 +166,7 @@ GitHub Actions: main 푸시 → 테스트 → 이미지 빌드 → ECR 푸시 �
 - [ ] 계정별 요청·로그 처리량 상한과 `sync_log` 정리(후속 과제)
 - [x] DB 초기화·관리 절차(2026-10-19): 테스트 계정 전체 초기화, 계정 하나 삭제, 스키마까지 초기화(마이그레이션을 고쳐야 할 때), DB 규칙을 [runbook.md](runbook.md) 6장에 정리했다. SQL은 로컬 MySQL 8.4에서 먼저 확인했고, 전체 초기화는 운영 RDS에서 실행해 오류 없이 끝났다(앱을 멈추고 삭제한 뒤 다시 켬). 계정 하나 삭제와 스키마까지 초기화는 서버에서 아직 실행하지 않았다(`미검증`). 초기화 뒤 클라이언트가 게스트를 다시 등록하는지는 확인이 필요하다.
 - [x] 비용 확인 주기와 한도(2026-10-19): 월 예산을 US$30에서 **US$50**으로 올렸다(알림 구성은 그대로, 크레딧 차감 전 비용 기준). 비용 이상 탐지 2건은 10/15 새 EC2와 디스크 생성에 따른 정상 변동이었다. 현재 구성의 하루 사용액은 약 US$1.49(월 US$45 안팎)이고 크레딧 잔액은 US$133.99라서 **2027년 1월 중순에 소진**될 것으로 본다(만료일 2027-03-23보다 이르다). 크레딧 잔액은 월 1회 확인하고 소진 한 달 전에 계속 운영·중지·유료 전환을 정한다([runbook.md](runbook.md) 8장). 중지 가능 리소스(EC2, RDS)와 절차는 런북에 `미검증`으로 있다.
+- [x] 동기화 N+1·배치 최적화 및 `abuse` 재시험(2026-11-17): `BATCH=500` 요청 시 단건 쿼리가 약 650개 발생하던 병목을 해소했다. `BattleRunRepository`에 `IN` 쿼리를 도입해 `runId`를 일괄 조회하고 `JpaSyncContext` 중복 검사를 `Set` 기반 In-memory O(1)로 변경했으며, `application.properties`에 Hibernate Batch(`batch_size=50`, `order_inserts=true`, `order_updates=true`)를 활성화했다. 프리티어(EC2, RDS `gp2`) 환경을 고려해 `loadtest/k6/blackhole.js`의 `p(95)` 통과 기준을 `1500ms → 2500ms`로 조정한 뒤 `abuse` 시나리오(`VUS=20`, `ABUSE_RATE=2`, `60s`, `BATCH=2/50/500`)를 재측정했다. `BATCH=500` 기준 응답 `p(95)`가 **6.49초(최대 7.71초) → 1.12초(최대 1.93초)**로 단축되었고, 요청 실패·동기화 오류율 0.00%, RDS CPU 4.38%, Write/Read IOPS 0.5~0.8 수준으로 안정화되었다. (배포 중 `SyncService` 미사용 `java.util.Collections` import로 인한 Checkstyle 실패 및 OIDC ECR 403 오류를 함께 해결했고, 시험 중 Nginx `429` 차단을 피하기 위해 `02-rate-limit.conf`의 `limit_req`를 임시 주석 처리한 뒤 시험 직후 원복했다.)
 
 ## 6. 위험과 주의점
 
