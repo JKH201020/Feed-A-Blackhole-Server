@@ -5,13 +5,15 @@ import org.example.feedablackhole.sync.service.ServerContentVersion;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 동기화 모듈의 설정.
- * 콘텐츠 버전 빈을 등록하고, 계정별 요청·로그 처리량 상한 설정({@link SyncRateLimitProperties})을 활성화한다.
+ * 콘텐츠 버전 빈을 등록하고, 계정별 요청·로그 처리량 상한 및 오래된 로그 정리 스케줄러를 활성화한다.
  */
 @Configuration
-@EnableConfigurationProperties(SyncRateLimitProperties.class)
+@EnableScheduling
+@EnableConfigurationProperties({SyncRateLimitProperties.class, SyncLogCleanupProperties.class})
 public class SyncConfig {
 
     /**
